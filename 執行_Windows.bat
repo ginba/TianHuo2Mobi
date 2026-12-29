@@ -9,7 +9,7 @@ cd /d "%~dp0"
 
 rem 程式是圖形視窗（例如 PyQt、Tkinter）：保持 1，不會多開黑色視窗。
 rem 程式是在命令列視窗裡顯示文字、輸入文字的：改成 0。
-set "GUI=0"
+set "GUI=1"
 
 if not exist ".venv\Scripts\python.exe" goto :not_installed
 if not exist ".venv\.pyproject.toml" goto :not_installed

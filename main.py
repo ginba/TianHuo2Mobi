@@ -399,6 +399,15 @@ class EbookConverter:
 
 
 def main():
+    # 沒有參數：打開圖形介面
+    if len(sys.argv) == 1:
+        from gui import run_gui
+        run_gui()
+        return
+    # --interactive：原本的命令列互動模式
+    if sys.argv[1:] == ['--interactive']:
+        sys.argv = sys.argv[:1]
+
     # 解析命令列參數
     if len(sys.argv) == 1:
         # 沒有參數,使用互動模式
@@ -442,7 +451,8 @@ def main():
         # 參數過多
         print("📚 MOBI 轉換器\n")
         print("用法:")
-        print(f"  {sys.argv[0]}                           # 互動模式")
+        print(f"  {sys.argv[0]}                           # 圖形介面")
+        print(f"  {sys.argv[0]} --interactive             # 命令列互動模式")
         print(f"  {sys.argv[0]} <輸入資料夾>               # 輸出到 <輸入資料夾>/mobi_output")
         print(f"  {sys.argv[0]} <輸入資料夾> <輸出資料夾>   # 指定輸出位置\n")
         print("範例:")
