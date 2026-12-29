@@ -174,26 +174,31 @@ def move_to_done(file_path: Path, done_dir: Path) -> Path:
 
 
 # ---------------------------------------------------------------- big button
-class BigButton(tk.Label):
-    """Large green button drawn by us. macOS native buttons have a fixed height and can't be made big."""
+class FlatButton(tk.Frame):
+    """Button drawn by us at a fixed pixel size.
+    macOS native buttons only draw a fixed-height bar, so their size can't be controlled; Start and Close are drawn this way instead."""
 
-    COLORS = {"normal": "#2e7d32", "hover": "#1b5e20", "disabled": "#a5a5a5"}
-
-    def __init__(self, master, command, font):
-        super().__init__(master, font=font, fg="white", bg=self.COLORS["normal"],
-                         anchor="center", justify="center", cursor="hand2",
-                         padx=24, pady=24, takefocus=1)
+    def __init__(self, master, command, font, width, height, colors, fg):
+        super().__init__(master, width=width, height=height, bg=colors["normal"],
+                         cursor="hand2", takefocus=1)
+        self.pack_propagate(False)
+        self.colors = colors
         self.command = command
         self.enabled = True
-        self.bind("<Enter>", lambda _e: self._paint("hover"))
-        self.bind("<Leave>", lambda _e: self._paint("normal"))
-        self.bind("<ButtonRelease-1>", self._click)
+        self.label = tk.Label(self, font=font, fg=fg, bg=colors["normal"],
+                              anchor="center", justify="center")
+        self.label.pack(fill="both", expand=True)
+        for w in (self, self.label):
+            w.bind("<Enter>", lambda _e: self._paint("hover"))
+            w.bind("<Leave>", lambda _e: self._paint("normal"))
+            w.bind("<ButtonRelease-1>", self._click)
         self.bind("<Return>", self._click)
         self.bind("<space>", self._click)
 
     def _paint(self, kind):
         if self.enabled:
-            self.configure(bg=self.COLORS[kind])
+            tk.Frame.configure(self, bg=self.colors[kind])
+            self.label.configure(bg=self.colors[kind])
 
     def _click(self, _event=None):
         if self.enabled:
@@ -201,8 +206,26 @@ class BigButton(tk.Label):
 
     def set_enabled(self, enabled: bool):
         self.enabled = enabled
-        self.configure(bg=self.COLORS["normal" if enabled else "disabled"],
-                       cursor="hand2" if enabled else "arrow")
+        kind = "normal" if enabled else "disabled"
+        tk.Frame.configure(self, bg=self.colors[kind], cursor="hand2" if enabled else "arrow")
+        self.label.configure(bg=self.colors[kind], cursor="hand2" if enabled else "arrow")
+
+    def config(self, **kw):
+        if "text" in kw:
+            self.label.configure(text=kw.pop("text"))
+        if kw:
+            tk.Frame.configure(self, **kw)
+    configure = config
+
+    def cget(self, key):
+        return self.label.cget(key) if key == "text" else tk.Frame.cget(self, key)
+
+
+START_COLORS = {"normal": "#2e7d32", "hover": "#1b5e20", "disabled": "#a5a5a5"}
+CLOSE_COLORS = {"normal": "#e3e3e3", "hover": "#cfcfcf", "disabled": "#e3e3e3"}
+BUTTON_WIDTH = 170
+CLOSE_HEIGHT = 44
+START_HEIGHT = CLOSE_HEIGHT * 2      # Start is twice the height of Close, same width
 
 
 # ---------------------------------------------------------------- GUI
@@ -235,12 +258,13 @@ class App:
         self.base_size = abs(base.cget("size")) or 13
         self.font_normal = tkfont.Font(root=self.root, family=base.cget("family"), size=self.base_size)
         self.font_big = tkfont.Font(root=self.root, family=base.cget("family"),
-                                    size=self.base_size + 20, weight="bold")
+                                    size=self.base_size + 10, weight="bold")
+        self.font_close = tkfont.Font(root=self.root, family=base.cget("family"),
+                                      size=self.base_size + 2)
         # Named fonts: changing the family later updates every widget that uses them
         self.style = ttk.Style(self.root)
         self.style.configure("TButton", font=self.font_normal)
         self.style.configure("TLabel", font=self.font_normal)
-        self.style.configure("Close.TButton", font=self.font_normal, padding=(10, 6))
 
     def _font_for_lang(self):
         """Use a font that shows Tibetan when the interface is Tibetan."""
@@ -251,7 +275,7 @@ class App:
     # ---------- layout
     def _build(self):
         r = self.root
-        r.minsize(820, 340)
+        r.minsize(780, 1)
         outer = ttk.Frame(r, padding=14)
         outer.grid(row=0, column=0, sticky="nsew")
         r.columnconfigure(0, weight=1)
@@ -263,9 +287,7 @@ class App:
         left.grid(row=0, column=0, sticky="nsew", padx=(0, 16))
         left.columnconfigure(0, weight=1)
         right = ttk.Frame(outer)
-        right.grid(row=0, column=1, sticky="ns")
-        right.rowconfigure(2, weight=1)          # Start button takes the leftover height
-        right.columnconfigure(0, minsize=220)
+        right.grid(row=0, column=1, sticky="n")
 
         # Input row
         self.lbl_input = ttk.Label(left)
@@ -304,10 +326,12 @@ class App:
                                      values=list(LANG_NAMES.values()), width=10)
         self.cmb_lang.grid(row=1, column=0, sticky="ew", pady=(2, 18))
         self.cmb_lang.bind("<<ComboboxSelected>>", self.on_language)
-        self.btn_start = BigButton(right, command=self.on_start, font=self.font_big)
-        self.btn_start.grid(row=2, column=0, sticky="nsew")
-        self.btn_close = ttk.Button(right, style="Close.TButton", command=self.on_close)
-        self.btn_close.grid(row=3, column=0, sticky="ew", pady=(8, 0))
+        self.btn_start = FlatButton(right, self.on_start, self.font_big, BUTTON_WIDTH,
+                                    START_HEIGHT, START_COLORS, fg="white")
+        self.btn_start.grid(row=2, column=0)
+        self.btn_close = FlatButton(right, self.on_close, self.font_close, BUTTON_WIDTH,
+                                    CLOSE_HEIGHT, CLOSE_COLORS, fg="black")
+        self.btn_close.grid(row=3, column=0, pady=(10, 0))
         for w in (self.ent_input, self.ent_output, self.cmb_lang):
             w.configure(font=self.font_normal)
 
@@ -332,6 +356,7 @@ class App:
         family = self._font_for_lang()
         self.font_normal.configure(family=family)
         self.font_big.configure(family=family)
+        self.font_close.configure(family=family)
 
     def on_language(self, _event=None):
         name = self.var_lang.get()
