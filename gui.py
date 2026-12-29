@@ -170,6 +170,38 @@ def move_to_done(file_path: Path, done_dir: Path) -> Path:
     return target
 
 
+# ---------------------------------------------------------------- big button
+class BigButton(tk.Label):
+    """Large green button drawn by us. macOS native buttons have a fixed height and can't be made big."""
+
+    COLORS = {"normal": "#2e7d32", "hover": "#1b5e20", "disabled": "#a5a5a5"}
+
+    def __init__(self, master, command, font):
+        super().__init__(master, font=font, fg="white", bg=self.COLORS["normal"],
+                         anchor="center", justify="center", cursor="hand2",
+                         padx=24, pady=24, takefocus=1)
+        self.command = command
+        self.enabled = True
+        self.bind("<Enter>", lambda _e: self._paint("hover"))
+        self.bind("<Leave>", lambda _e: self._paint("normal"))
+        self.bind("<ButtonRelease-1>", self._click)
+        self.bind("<Return>", self._click)
+        self.bind("<space>", self._click)
+
+    def _paint(self, kind):
+        if self.enabled:
+            self.configure(bg=self.COLORS[kind])
+
+    def _click(self, _event=None):
+        if self.enabled:
+            self.command()
+
+    def set_enabled(self, enabled: bool):
+        self.enabled = enabled
+        self.configure(bg=self.COLORS["normal" if enabled else "disabled"],
+                       cursor="hand2" if enabled else "arrow")
+
+
 # ---------------------------------------------------------------- GUI
 class App:
     def __init__(self, root: tk.Tk, converter_factory=None):
@@ -201,12 +233,11 @@ class App:
         self.base_size = abs(base.cget("size")) or 13
         self.font_normal = tkfont.Font(root=self.root, family=base.cget("family"), size=self.base_size)
         self.font_big = tkfont.Font(root=self.root, family=base.cget("family"),
-                                    size=self.base_size + 3, weight="bold")
+                                    size=self.base_size + 20, weight="bold")
         # Named fonts: changing the family later updates every widget that uses them
         self.style = ttk.Style(self.root)
         self.style.configure("TButton", font=self.font_normal)
         self.style.configure("TLabel", font=self.font_normal)
-        self.style.configure("Start.TButton", font=self.font_big, padding=(18, 14))
         self.style.configure("Close.TButton", font=self.font_normal, padding=(10, 6))
 
     def _font_for_lang(self):
@@ -218,18 +249,21 @@ class App:
     # ---------- layout
     def _build(self):
         r = self.root
-        r.minsize(760, 300)
+        r.minsize(820, 340)
         outer = ttk.Frame(r, padding=14)
         outer.grid(row=0, column=0, sticky="nsew")
         r.columnconfigure(0, weight=1)
         r.rowconfigure(0, weight=1)
         outer.columnconfigure(0, weight=1)
+        outer.rowconfigure(0, weight=1)
 
         left = ttk.Frame(outer)
         left.grid(row=0, column=0, sticky="nsew", padx=(0, 16))
         left.columnconfigure(0, weight=1)
         right = ttk.Frame(outer)
         right.grid(row=0, column=1, sticky="ns")
+        right.rowconfigure(2, weight=1)          # Start button takes the leftover height
+        right.columnconfigure(0, minsize=220)
 
         # Input row
         self.lbl_input = ttk.Label(left)
@@ -269,8 +303,8 @@ class App:
                                      values=list(LANG_NAMES.values()), width=10)
         self.cmb_lang.grid(row=1, column=0, sticky="ew", pady=(2, 18))
         self.cmb_lang.bind("<<ComboboxSelected>>", self.on_language)
-        self.btn_start = ttk.Button(right, style="Start.TButton", command=self.on_start)
-        self.btn_start.grid(row=2, column=0, sticky="ew")
+        self.btn_start = BigButton(right, command=self.on_start, font=self.font_big)
+        self.btn_start.grid(row=2, column=0, sticky="nsew")
         self.btn_close = ttk.Button(right, style="Close.TButton", command=self.on_close)
         self.btn_close.grid(row=3, column=0, sticky="ew", pady=(8, 0))
         for w in (self.ent_input, self.ent_output, self.cmb_lang):
@@ -346,7 +380,8 @@ class App:
 
     def _set_running(self, running: bool):
         state = "disabled" if running else "normal"
-        for w in (self.btn_start, self.btn_file, self.btn_folder, self.btn_output,
+        self.btn_start.set_enabled(not running)
+        for w in (self.btn_file, self.btn_folder, self.btn_output,
                   self.ent_input, self.ent_output):
             w.configure(state=state)
 
