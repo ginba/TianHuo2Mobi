@@ -1,0 +1,24 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+# uv 安裝檔自己下載的 uv
+.uv/
+
+# macOS
+.DS_Store
+
+# 轉換輸出和處理過的檔案（放在專案資料夾裡時）
+mobi_output/
+mobi/
+已處理/
+
+# 只在本機用、寫有個人路徑的執行檔
+執行上傳.command
