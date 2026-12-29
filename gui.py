@@ -33,9 +33,10 @@ TEXTS = {
         "input": "輸入（檔案或資料夾）",
         "pick_file": "選檔案…",
         "pick_folder": "選資料夾…",
-        "output": "輸出資料夾",
+        "output": "輸出資料夾（可不填）",
         "pick_output": "選資料夾…",
-        "output_hint": "預設是輸入資料夾底下的「mobi」子資料夾，也可按右邊按鈕修改。",
+        "output_hint": "可不填：留空就輸出到 {where}；也可按右邊按鈕選別的資料夾。",
+        "default_where": "輸入資料夾底下的「mobi」子資料夾",
         "language": "語言",
         "start": "開始",
         "close": "關閉",
@@ -62,9 +63,10 @@ TEXTS = {
         "input": "Input (file or folder)",
         "pick_file": "File…",
         "pick_folder": "Folder…",
-        "output": "Output folder",
+        "output": "Output folder (optional)",
         "pick_output": "Folder…",
-        "output_hint": "Defaults to the “mobi” subfolder of the input folder. Use the button on the right to change it.",
+        "output_hint": "Optional: leave it blank to save to {where}, or use the button on the right to pick another folder.",
+        "default_where": "the “mobi” subfolder of the input folder",
         "language": "Language",
         "start": "Start",
         "close": "Close",
@@ -91,9 +93,10 @@ TEXTS = {
         "input": "ནང་འཇུག（ཡིག་ཆའམ་ཡིག་སྣོད།）",
         "pick_file": "ཡིག་ཆ་འདེམས།…",
         "pick_folder": "ཡིག་སྣོད་འདེམས།…",
-        "output": "ཕྱིར་འདོན་ཡིག་སྣོད།",
+        "output": "ཕྱིར་འདོན་ཡིག་སྣོད།（མ་བཀང་ཡང་ཆོག）",
         "pick_output": "ཡིག་སྣོད་འདེམས།…",
-        "output_hint": "སྔོན་སྒྲིག་ནི་ནང་འཇུག་ཡིག་སྣོད་ཀྱི་འོག་གི「mobi」ཡིག་སྣོད་ཡིན། གཡས་ཕྱོགས་ཀྱི་མཐེབ་གནོན་ནས་བསྒྱུར་ཆོག",
+        "output_hint": "མ་བཀང་ཡང་ཆོག སྟོང་པ་བཞག་ན་ {where} ནང་ཕྱིར་འདོན་བྱེད། གཡས་ཕྱོགས་ཀྱི་མཐེབ་གནོན་ནས་ཡིག་སྣོད་གཞན་འདེམས་ཆོག",
+        "default_where": "ནང་འཇུག་ཡིག་སྣོད་ཀྱི་འོག་གི「mobi」ཡིག་སྣོད",
         "language": "སྐད་ཡིག",
         "start": "འགོ་འཛུགས།",
         "close": "ཁ་རྒྱག",
@@ -216,7 +219,6 @@ class App:
         self.worker: threading.Thread | None = None
         self.stop_flag = threading.Event()
         self.converter = None
-        self.output_auto = True      # whether the output path is still the automatic default
         self.status_key = ("ready", {})
 
         self._setup_fonts()
@@ -283,7 +285,6 @@ class App:
         self.var_output = tk.StringVar()
         self.ent_output = ttk.Entry(left, textvariable=self.var_output)
         self.ent_output.grid(row=3, column=0, sticky="ew", pady=(2, 0))
-        self.ent_output.bind("<Key>", lambda _e: setattr(self, "output_auto", False))
         self.btn_output = ttk.Button(left, command=self.pick_output)
         self.btn_output.grid(row=3, column=1, columnspan=2, sticky="ew", padx=(6, 0), pady=(2, 0))
         self.lbl_hint = ttk.Label(left, foreground="gray", wraplength=520)
@@ -322,7 +323,7 @@ class App:
         self.btn_folder.config(text=T["pick_folder"])
         self.lbl_output.config(text=T["output"])
         self.btn_output.config(text=T["pick_output"])
-        self.lbl_hint.config(text=T["output_hint"])
+        self._input_changed()
         self.lbl_lang.config(text=T["language"])
         self.btn_start.config(text=T["start"])
         self.btn_close.config(text=T["close"])
@@ -358,19 +359,22 @@ class App:
         start = self.var_output.get() or self.var_input.get() or str(Path.home())
         p = filedialog.askdirectory(initialdir=start if Path(start).exists() else None)
         if p:
-            self.output_auto = False
             self.var_output.set(p)
 
-    def _input_changed(self):
-        if not self.output_auto:
-            return
+    def default_output(self) -> Path | None:
+        """Default output when the output box is left blank: the input folder's mobi subfolder."""
         raw = self.var_input.get().strip()
         if not raw:
-            self.var_output.set("")
-            return
+            return None
         p = Path(raw).expanduser()
         folder = p.parent if p.suffix.lower() in SUPPORTED else p
-        self.var_output.set(str(folder / OUTPUT_SUBFOLDER))
+        return folder / OUTPUT_SUBFOLDER
+
+    def _input_changed(self):
+        """Update the hint under the output box to show the default output location."""
+        d = self.default_output()
+        where = str(d) if d else self.t("default_where")
+        self.lbl_hint.config(text=self.t("output_hint", where=where))
 
     # ---------- run conversion
     @staticmethod
